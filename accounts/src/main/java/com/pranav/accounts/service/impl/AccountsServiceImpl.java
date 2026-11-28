@@ -16,7 +16,6 @@ import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -35,8 +34,6 @@ public class AccountsServiceImpl implements IAccountsService {
             throw new CustomerAlreadyExistsException("Customer already registered with given mobileNumber "
                     + customerDto.getMobileNumber());
         }
-        customer.setCreatedAt(LocalDate.now());
-        customer.setCreatedBy("Anonymous");
         Customer savedCustomer = customerRepository.save(customer);
         accountsRepository.save(createNewAccount(savedCustomer));
     }
@@ -77,13 +74,9 @@ public class AccountsServiceImpl implements IAccountsService {
                 });
 
         AccountsMapper.mapToAccounts(accountsDto, accounts);
-        accounts.setUpdatedAt(LocalDate.now());
-        accounts.setUpdatedBy("Anonymous");
         accountsRepository.save(accounts);
 
         CustomerMapper.mapToCustomer(customerDto, customer);
-        customer.setUpdatedAt(LocalDate.now());
-        customer.setUpdatedBy("Anonymous");
         customerRepository.save(customer);
         return true;
     }
@@ -106,8 +99,6 @@ public class AccountsServiceImpl implements IAccountsService {
         newAccount.setAccountNumber(randomAccountNumber);
         newAccount.setAccountType(AccountsConstants.SAVINGS);
         newAccount.setBranchAddress(AccountsConstants.ADDRESS);
-        newAccount.setCreatedAt(LocalDate.now());
-        newAccount.setCreatedBy("Anonymous");
         return newAccount;
     }
 }
