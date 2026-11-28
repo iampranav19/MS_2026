@@ -14,6 +14,7 @@ import com.pranav.accounts.repository.CustomerRepository;
 import com.pranav.accounts.service.IAccountsService;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Optional;
@@ -50,6 +51,41 @@ public class AccountsServiceImpl implements IAccountsService {
         CustomerDto customerDto = CustomerMapper.mapToCustomerDto(customer, new CustomerDto());
         customerDto.setAccountsDto(AccountsMapper.mapToAccountsDto(accounts, new AccountsDto()));
         return customerDto;
+    }
+
+    @Override
+    @Transactional
+    public boolean updateAccount(CustomerDto customerDto) {
+        AccountsDto accountsDto = customerDto.getAccountsDto();
+        if (accountsDto == null) {
+            return false;
+        }
+        Accounts accounts = accountsRepository.findById(accountsDto.getAccountNumber())
+                .orElseThrow(() -> new ResourceNotFoundException("Account", "accountNumber",
+                        accountsDto.getAccountNumber().toString()));
+        Long customerId = accounts.getCustomerId();
+        Customer customer = customerRepository.findById(customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer", "customerId",
+                        customerId.toString()));
+
+        // the new mobile number must not belong to a different customer
+        customerRepository.findByMobileNumber(customerDto.getMobileNumber())
+                .filter(existing -> !existing.getCustomerId().equals(customerId))
+                .ifPresent(existing -> {
+                    throw new CustomerAlreadyExistsException("Customer already registered with given mobileNumber "
+                            + customerDto.getMobileNumber());
+                });
+
+        AccountsMapper.mapToAccounts(accountsDto, accounts);
+        accounts.setUpdatedAt(LocalDate.now());
+        accounts.setUpdatedBy("Anonymous");
+        accountsRepository.save(accounts);
+
+        CustomerMapper.mapToCustomer(customerDto, customer);
+        customer.setUpdatedAt(LocalDate.now());
+        customer.setUpdatedBy("Anonymous");
+        customerRepository.save(customer);
+        return true;
     }
 
     private Accounts createNewAccount(Customer customer) {
