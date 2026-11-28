@@ -1,0 +1,9 @@
+package com.pranav.accounts.service;
+
+import com.pranav.accounts.dto.CustomerDto;
+
+public interface IAccountsService {
+
+    void createAccount(CustomerDto customerDto);
+
+}
