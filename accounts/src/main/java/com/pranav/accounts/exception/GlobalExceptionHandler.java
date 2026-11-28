@@ -1,6 +1,7 @@
 package com.pranav.accounts.exception;
 
 import com.pranav.accounts.dto.ErrorResponseDto;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -31,6 +32,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             String fieldName = ((FieldError) error).getField();
             String validationMsg = error.getDefaultMessage();
             validationErrors.put(fieldName, validationMsg);
+        });
+        return new ResponseEntity<>(validationErrors, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Map<String, String>> handleConstraintViolationException(ConstraintViolationException exception) {
+        Map<String, String> validationErrors = new HashMap<>();
+        exception.getConstraintViolations().forEach((violation) -> {
+            // the path looks like "fetchAccountDetails.mobileNumber", keep the parameter name
+            String path = violation.getPropertyPath().toString();
+            validationErrors.put(path.substring(path.lastIndexOf('.') + 1), violation.getMessage());
         });
         return new ResponseEntity<>(validationErrors, HttpStatus.BAD_REQUEST);
     }
