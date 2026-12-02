@@ -1,0 +1,153 @@
+# =====================================================================
+# Docker Compose file for the Saharawat Bank microservices
+#
+# WHAT: One file that describes all three containers (accounts, cards,
+#       loans) and the settings each one needs.
+# WHY:  Without it, you would type a long "docker run" command for each
+#       service. With it, one command manages all of them.
+#
+# Run these from the folder that contains this file:
+#   docker compose up -d      create and start everything in the background
+#   docker compose ps         show the status of the containers
+#   docker compose logs -f    follow the logs of all services
+#   docker compose stop       stop the containers but keep them
+#   docker compose start      start the stopped containers again
+#   docker compose down       remove the containers and the network
+#                             (named volumes are kept)
+#   docker compose down -v    also DELETE the volumes and the data in them
+#
+# Compose does not build these images. Build them before the first "up":
+#   accounts -> Dockerfile    (from the accounts folder, after packaging the JAR)
+#                             docker build -t pranav1904/accounts:0.0.1 .
+#   cards    -> Jib           (from the cards folder)
+#                             .\mvnw.cmd compile jib:dockerBuild
+#   loans    -> Buildpacks    (from the loans folder)
+#                             .\mvnw.cmd spring-boot:build-image
+#
+# There is no top-level "version:" line. Current Docker Compose does not
+# need it and shows a warning if it is present.
+# =====================================================================
+
+# WHAT: The project name. Compose puts it in front of the names of the
+#       containers, network and volumes it creates.
+# WHY:  Without it, the folder name ("accounts") would be used, which is
+#       misleading because this file runs all three services.
+name: saharawat-bank
+
+# WHAT: The list of containers to run. Each entry is one "service".
+services:
+
+  # -------------------------------------------------------------------
+  # Accounts microservice
+  # -------------------------------------------------------------------
+  # WHAT: The service name, used in commands such as
+  #       "docker compose logs accounts".
+  # WHY:  It is also the hostname that other containers on the same
+  #       network can use, for example http://accounts:8931
+  accounts:
+
+    # WHAT: The image to create the container from, as name:tag.
+    # WHY:  A fixed tag tells you which build is running. If no tag is
+    #       given, Docker assumes "latest".
+    image: "pranav1904/accounts:0.0.1"
+
+    # WHAT: A fixed name for the container.
+    # WHY:  It is easier to read than a generated name. The drawback is
+    #       that you cannot run a second copy of this service, because
+    #       container names must be unique.
+    container_name: accounts-ms
+
+    # WHAT: Port mapping, written as "HOST:CONTAINER".
+    # WHY:  A container has its own network. This mapping lets your
+    #       browser or Postman reach the app at http://localhost:8931.
+    #       The right side must match the port the app listens on
+    #       (server.port in application.yaml).
+    ports:
+      - "8931:8931"
+
+    # WHAT: Stores the container's /data folder in a named volume.
+    # WHY:  Accounts saves its H2 database in ./data/accountsdb. The
+    #       image sets no working directory, so that path is /data.
+    #       Files inside a container are lost when it is removed, but
+    #       files in a named volume are kept.
+    volumes:
+      - accounts-data:/data
+
+    # WHAT: Limits how much memory the container can use (700 MB).
+    # WHY:  It stops one service from taking all the memory on your
+    #       computer. Java also reads this limit when it sizes its heap.
+    #       If the container goes over the limit, it can be killed.
+    deploy:
+      resources:
+        limits:
+          memory: 700m
+
+    # WHAT: Connects this container to the network defined at the bottom.
+    # WHY:  Containers on the same network can call each other by
+    #       service name.
+    networks:
+      - bank-network
+
+  # -------------------------------------------------------------------
+  # Cards microservice
+  # The keys mean the same as in the accounts service above.
+  # -------------------------------------------------------------------
+  cards:
+
+    # WHY this name has no "pranav1904/" in front: cards/pom.xml does not
+    # set an image name for Jib, so the local image is named after the
+    # artifact id and version.
+    image: "cards:0.0.1-SNAPSHOT"
+    container_name: cards-ms
+
+    # Cards listens on port 9000 (server.port in its application.yml).
+    ports:
+      - "9000:9000"
+
+    # WHY there is no volume: cards uses an in-memory H2 database
+    # (jdbc:h2:mem:testdb). Its data lives only while the app is running,
+    # so there are no database files to keep.
+    deploy:
+      resources:
+        limits:
+          memory: 700m
+    networks:
+      - bank-network
+
+  # -------------------------------------------------------------------
+  # Loans microservice
+  # -------------------------------------------------------------------
+  loans:
+
+    # This is the image name set in loans/pom.xml.
+    image: "pranav1904/loans:0.0.1-SNAPSHOT"
+    container_name: loans-ms
+
+    # Loans listens on port 8090 (server.port in its application.yml).
+    ports:
+      - "8090:8090"
+
+    # No volume, for the same reason as cards: the database is in memory.
+    deploy:
+      resources:
+        limits:
+          memory: 700m
+    networks:
+      - bank-network
+
+# WHAT: Declares the named volumes used by the services.
+# WHY:  A named volume must be listed here before a service can use it.
+#       Docker manages where it is stored. This one starts out empty and
+#       does not copy the data folder on your computer.
+volumes:
+  accounts-data:
+
+# WHAT: Declares the networks used by the services.
+# WHY:  All three services join one private network, separate from other
+#       Docker projects on your computer. The services do not call each
+#       other yet, but this makes it possible later.
+networks:
+  bank-network:
+    # WHAT: "bridge" is Docker's standard network type for containers
+    #       running on a single computer.
+    driver: bridge
